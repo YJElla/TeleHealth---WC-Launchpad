@@ -2,6 +2,8 @@ BEGIN;
 
 INSERT INTO users (id, email, google_sub, role, status, email_verified_at)
 VALUES
+  ('88888888-8888-4888-8888-888888888881', 'yanniella552@gmail.com', NULL, 'patient', 'active', now()),
+  ('99999999-9999-4999-8999-999999999991', 'ycella@up.edu.ph', NULL, 'doctor', 'active', now()),
   ('11111111-1111-4111-8111-111111111111', 'maria.patient@example.com', 'demo-google-sub-maria-patient', 'patient', 'active', now()),
   ('22222222-2222-4222-8222-222222222222', 'juan.patient@example.com', 'demo-google-sub-juan-patient', 'patient', 'active', now()),
   ('33333333-3333-4333-8333-333333333333', 'ana.patient@example.com', 'demo-google-sub-ana-patient', 'patient', 'active', now()),
@@ -10,13 +12,14 @@ VALUES
   ('66666666-6666-4666-8666-666666666666', 'liza.cruz@example.com', 'demo-google-sub-dr-liza-cruz', 'doctor', 'active', now()),
   ('77777777-7777-4777-8777-777777777777', 'admin@example.com', 'demo-google-sub-admin', 'admin', 'active', now())
 ON CONFLICT (email) DO UPDATE
-SET google_sub = EXCLUDED.google_sub,
+SET google_sub = COALESCE(users.google_sub, EXCLUDED.google_sub),
     role = EXCLUDED.role,
     status = 'active',
     email_verified_at = COALESCE(users.email_verified_at, now());
 
 INSERT INTO patient_profiles (id, user_id, display_name, profile_photo_url, timezone)
 VALUES
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa8', '88888888-8888-4888-8888-888888888881', 'Yanni Ella', NULL, 'Asia/Manila'),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', '11111111-1111-4111-8111-111111111111', 'Maria Dela Cruz', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330', 'Asia/Manila'),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', '22222222-2222-4222-8222-222222222222', 'Juan Garcia', 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e', 'Asia/Manila'),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3', '33333333-3333-4333-8333-333333333333', 'Ana Lim', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb', 'Asia/Manila')
@@ -38,6 +41,18 @@ INSERT INTO doctor_profiles (
   is_accepting_patients
 )
 VALUES
+  (
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb9',
+    '99999999-9999-4999-8999-999999999991',
+    'Dr. Y Cella',
+    'UP physician providing warm virtual primary care and practical follow-up guidance.',
+    NULL,
+    'demo-license-hash-ycella-up',
+    6,
+    120000,
+    'Asia/Manila',
+    true
+  ),
   (
     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
     '44444444-4444-4444-8444-444444444444',
@@ -91,7 +106,8 @@ FROM (
     ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid, 'general-medicine', true),
     ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid, 'pediatrics', false),
     ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2'::uuid, 'cardiology', true),
-    ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3'::uuid, 'dermatology', true)
+    ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3'::uuid, 'dermatology', true),
+    ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb9'::uuid, 'general-medicine', true)
 ) AS mapping(doctor_id, specialization_slug, is_primary)
 JOIN doctor_profiles doctor ON doctor.id = mapping.doctor_id
 JOIN specializations specialization ON specialization.slug = mapping.specialization_slug
@@ -109,6 +125,8 @@ INSERT INTO doctor_availability_rules (
   is_active
 )
 VALUES
+  ('cccccccc-cccc-4ccc-8ccc-ccccccccccc9', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb9', 2, '09:00', '12:00', 30, 'Asia/Manila', true),
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccc10', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb9', 4, '14:00', '17:00', 30, 'Asia/Manila', true),
   ('cccccccc-cccc-4ccc-8ccc-ccccccccccc1', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1', 1, '09:00', '12:00', 30, 'Asia/Manila', true),
   ('cccccccc-cccc-4ccc-8ccc-ccccccccccc2', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1', 3, '13:00', '17:00', 30, 'Asia/Manila', true),
   ('cccccccc-cccc-4ccc-8ccc-ccccccccccc3', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2', 2, '10:00', '15:00', 30, 'Asia/Manila', true),
