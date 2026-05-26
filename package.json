@@ -1,0 +1,22 @@
+{
+  "name": "telehealth-wc-launchpad",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Telehealth MVP for WC Launchpad 2026.",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "api:dev": "npm --workspace @telehealth/api run dev",
+    "api:build": "npm --workspace @telehealth/api run build",
+    "api:test": "npm --workspace @telehealth/api run test",
+    "db:migrate": "npm --workspace @telehealth/api run db:migrate",
+    "db:seed": "npm --workspace @telehealth/api run db:seed",
+    "web:dev": "npm --workspace @telehealth/web run dev",
+    "web:build": "npm --workspace @telehealth/web run build"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
