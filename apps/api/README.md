@@ -24,14 +24,18 @@ Dependencies should point inward:
 
 ## Current State
 
-This first pass establishes the backend contract and PostgreSQL schema. The next backend pass should add:
+This pass establishes the backend contract, PostgreSQL schema, Google-backed auth, and first MVP endpoints. Implemented API surfaces include:
 
-- database migration runner
-- Postgres connection pool
-- field encryption service
-- auth module
-- appointment booking use cases
-- doctor discovery query endpoints
+- `POST /auth/google` with a Google OAuth ID token
+- `POST /auth/refresh` and `POST /auth/logout`
+- `GET /me`
+- `GET /specializations`
+- `GET /doctors`
+- `PUT /doctors/me`
+- `PUT /doctors/me/availability`
+- `GET /doctors/:doctorId/availability`
+- `GET /appointments`
+- `POST /appointments`
 
 ## Local Commands
 
@@ -42,3 +46,5 @@ npm run db:migrate
 npm run db:seed
 npm run api:dev
 ```
+
+Set `GOOGLE_OAUTH_CLIENT_ID` in `.env` to the web client ID from Google Cloud OAuth before using `/auth/google`.

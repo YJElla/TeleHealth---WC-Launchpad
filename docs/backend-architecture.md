@@ -29,9 +29,8 @@ The intended dependency rule is that outer layers can depend on inner layers, bu
 
 Responsibilities:
 
-- Register patient and doctor accounts.
-- Verify email ownership.
-- Authenticate with email/password.
+- Sign in patients and doctors with Google OAuth ID tokens.
+- Use Google's email ownership and verification instead of local passwords.
 - Issue and revoke refresh tokens.
 - Enforce role-based access for patient and doctor workflows.
 
@@ -161,7 +160,7 @@ Healthcare data must be treated as sensitive even in an MVP.
 
 Baseline decisions:
 
-- Passwords are hashed with Argon2id and an application pepper.
+- Sign-in is delegated to Google OAuth. The API accepts verified Google ID tokens and stores the stable Google subject (`google_sub`) with the local user.
 - Refresh tokens are stored as hashes only.
 - TLS is required in deployed environments.
 - PHI-heavy fields are stored as application-encrypted `bytea` columns.
@@ -193,7 +192,7 @@ The project is prepared for containerized deployment:
 
 1. Add migration runner and database connection pool.
 2. Implement encryption service and tests.
-3. Implement auth registration/login.
+3. Implement Google sign-in and session refresh.
 4. Implement doctor profile and search queries.
 5. Implement availability and appointment booking.
 6. Implement consultation sessions.

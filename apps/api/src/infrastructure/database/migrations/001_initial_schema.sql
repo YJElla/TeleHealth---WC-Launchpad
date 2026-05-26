@@ -6,6 +6,7 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 CREATE TYPE user_role AS ENUM ('patient', 'doctor', 'admin');
 CREATE TYPE user_status AS ENUM ('pending_verification', 'active', 'disabled');
+CREATE TYPE auth_provider AS ENUM ('google');
 CREATE TYPE appointment_status AS ENUM ('requested', 'confirmed', 'cancelled', 'in_progress', 'completed', 'no_show');
 CREATE TYPE consultation_session_status AS ENUM ('not_started', 'waiting_room', 'in_progress', 'ended');
 CREATE TYPE recommendation_status AS ENUM ('generated', 'accepted', 'dismissed');
@@ -31,9 +32,11 @@ $$ LANGUAGE plpgsql;
 CREATE TABLE users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email citext NOT NULL UNIQUE,
-  password_hash text NOT NULL,
+  google_sub text UNIQUE,
+  auth_provider auth_provider NOT NULL DEFAULT 'google',
+  password_hash text,
   role user_role NOT NULL,
-  status user_status NOT NULL DEFAULT 'pending_verification',
+  status user_status NOT NULL DEFAULT 'active',
   email_verified_at timestamptz,
   last_login_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),

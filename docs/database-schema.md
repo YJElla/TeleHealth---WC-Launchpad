@@ -13,7 +13,7 @@
 
 | Table | Purpose |
 | --- | --- |
-| `users` | Login identity, role, account status, verification, soft delete. |
+| `users` | Google-backed login identity, role, account status, verification, soft delete. |
 | `auth_refresh_tokens` | Hashed refresh token storage and revocation. |
 | `patient_profiles` | Patient display profile plus encrypted personal and medical details. |
 | `doctor_profiles` | Doctor public profile, private encrypted details, and availability status. |
@@ -89,6 +89,7 @@ The application encrypts before insert/update and decrypts after authorization c
 Searchable data:
 
 - User email.
+- User Google subject identifier.
 - Doctor display name.
 - Doctor bio.
 - Doctor specialization.
