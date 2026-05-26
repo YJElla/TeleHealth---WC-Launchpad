@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   type Appointment,
@@ -106,6 +106,26 @@ const demoAppointments: Appointment[] = [
   }
 ];
 
+type PatientProfile = {
+  fullName: string;
+  birthday: string;
+  weight: string;
+  height: string;
+  profilePhotoUrl: string;
+  phone: string;
+  medicalHistory: string;
+};
+
+const emptyPatientProfile: PatientProfile = {
+  fullName: '',
+  birthday: '',
+  weight: '',
+  height: '',
+  profilePhotoUrl: '',
+  phone: '',
+  medicalHistory: ''
+};
+
 const defaultRules = [
   { weekday: 2, startsAt: '09:00', endsAt: '12:00', slotMinutes: 30, timezone: 'Asia/Manila', isActive: true },
   { weekday: 4, startsAt: '14:00', endsAt: '17:00', slotMinutes: 30, timezone: 'Asia/Manila', isActive: true }
@@ -140,6 +160,21 @@ function initials(name: string) {
     .slice(0, 2)
     .map((part) => part[0])
     .join('');
+}
+
+function emailInitial(email: string) {
+  return email.trim().charAt(0).toUpperCase() || 'D';
+}
+
+function isPatientProfileComplete(profile: PatientProfile) {
+  return Boolean(
+    profile.fullName.trim() &&
+      profile.birthday &&
+      profile.weight &&
+      profile.height &&
+      profile.phone.trim() &&
+      profile.medicalHistory.trim()
+  );
 }
 
 function nextAvailabilityWindow() {
@@ -181,6 +216,10 @@ export default function Home() {
   const [notice, setNotice] = useState('Checking your Doki session...');
   const [isBooking, setIsBooking] = useState(false);
   const [isSavingDoctor, setIsSavingDoctor] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [showWelcomeBanner, setShowWelcomeBanner] = useState(false);
+  const [patientProfile, setPatientProfile] = useState<PatientProfile>(emptyPatientProfile);
   const [doctorForm, setDoctorForm] = useState({
     displayName: 'Dr. Y Cella',
     bio: 'UP physician providing warm virtual primary care and practical follow-up guidance.',
@@ -192,11 +231,16 @@ export default function Home() {
 
   useEffect(() => {
     const savedToken = window.localStorage.getItem('doki_access_token') ?? '';
+    const savedProfile = window.localStorage.getItem('doki_patient_profile');
     if (!savedToken) {
       setNotice('Please sign in to open your Doki workspace.');
       return;
     }
 
+    if (savedProfile) {
+      setPatientProfile({ ...emptyPatientProfile, ...JSON.parse(savedProfile) });
+    }
+    setShowWelcomeBanner(window.localStorage.getItem('doki_show_profile_prompt') === 'true');
     setAccessToken(savedToken);
   }, []);
 
@@ -205,6 +249,29 @@ export default function Home() {
 
     async function loadSession() {
       if (!accessToken) {
+        return;
+      }
+
+      if (accessToken.startsWith('doki_demo_') || accessToken.startsWith('doki_patient_demo_')) {
+        const savedUser = window.localStorage.getItem('doki_demo_user');
+        const demoUser = savedUser
+          ? JSON.parse(savedUser)
+          : {
+              id: 'local-patient',
+              email: 'yanni@email.com',
+              role: 'patient',
+              status: 'active',
+              profile_id: null,
+              display_name: null,
+              profile_photo_url: null,
+              timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+            };
+
+        if (!ignore) {
+          setCurrentUser(demoUser);
+          setApiState('demo');
+          setNotice(`Signed in as ${demoUser.email} (${demoUser.role}).`);
+        }
         return;
       }
 
@@ -395,12 +462,56 @@ export default function Home() {
   const requestedCount = appointments.filter((appointment) => appointment.status === 'requested').length;
   const isPatient = currentUser?.role === 'patient';
   const isDoctor = currentUser?.role === 'doctor';
+  const profileComplete = isPatient ? isPatientProfileComplete(patientProfile) : true;
 
   function logout() {
     window.localStorage.removeItem('doki_access_token');
     window.localStorage.removeItem('doki_refresh_token');
     window.localStorage.removeItem('doki_user_role');
+    window.localStorage.removeItem('doki_demo_user');
+    window.localStorage.removeItem('doki_show_profile_prompt');
     router.push('/login');
+  }
+
+  function openProfileModal() {
+    setIsProfileMenuOpen(false);
+    setIsProfileModalOpen(true);
+  }
+
+  function savePatientProfile(form?: HTMLFormElement) {
+    const formData = form ? new FormData(form) : null;
+    const fieldValue = (key: keyof PatientProfile) => String(formData?.get(key) ?? patientProfile[key] ?? '');
+    const nextProfile = {
+      ...patientProfile,
+      fullName: fieldValue('fullName').trim(),
+      birthday: fieldValue('birthday'),
+      weight: fieldValue('weight'),
+      height: fieldValue('height'),
+      phone: fieldValue('phone').trim(),
+      medicalHistory: fieldValue('medicalHistory').trim()
+    };
+
+    setPatientProfile(nextProfile);
+    window.localStorage.setItem('doki_patient_profile', JSON.stringify(nextProfile));
+
+    if (isPatientProfileComplete(nextProfile)) {
+      setCurrentUser((user) =>
+        user
+          ? {
+              ...user,
+              display_name: nextProfile.fullName,
+              profile_photo_url: nextProfile.profilePhotoUrl || user.profile_photo_url,
+              profile_id: user.profile_id ?? 'local-patient-profile'
+            }
+          : user
+      );
+      window.localStorage.removeItem('doki_show_profile_prompt');
+      setShowWelcomeBanner(false);
+      setNotice('Profile complete. You can book your first Doki session.');
+      setIsProfileModalOpen(false);
+    } else {
+      setNotice('Almost there. Complete all required profile fields to book your first session.');
+    }
   }
 
   async function submitBooking() {
@@ -411,6 +522,13 @@ export default function Home() {
 
     if (!accessToken || !isPatient) {
       setNotice('Only patient accounts can book appointments.');
+      return;
+    }
+
+    if (!profileComplete) {
+      setShowWelcomeBanner(true);
+      setIsProfileModalOpen(true);
+      setNotice('Complete your patient profile before booking your first session.');
       return;
     }
 
@@ -489,13 +607,54 @@ export default function Home() {
             <span className="brand-mark">D</span>
             <span>Doki</span>
           </a>
-          <div className="nav-actions">
-            <a href="#doctors">Doctors</a>
-            <a href="#schedule">Schedule</a>
-            <a href="#workspace">{isDoctor ? 'Doctor tools' : 'Book'}</a>
-            <button type="button" onClick={logout}>Logout</button>
+          <div className="nav-cluster">
+            <div className="nav-actions">
+              <a href="#doctors">Doctors</a>
+              <a href="#schedule">Schedule</a>
+              <a href="#workspace">{isDoctor ? 'Doctor tools' : 'Book'}</a>
+            </div>
+            <div className="profile-menu-wrap">
+              <button
+                className="profile-avatar"
+                type="button"
+                onClick={() => setIsProfileMenuOpen((isOpen) => !isOpen)}
+                aria-haspopup="menu"
+                aria-expanded={isProfileMenuOpen}
+                aria-label="Open profile menu"
+              >
+                {currentUser.profile_photo_url || patientProfile.profilePhotoUrl ? (
+                  <img src={currentUser.profile_photo_url || patientProfile.profilePhotoUrl} alt="" />
+                ) : (
+                  <span>{emailInitial(currentUser.email)}</span>
+                )}
+              </button>
+              {isProfileMenuOpen ? (
+                <div className="profile-dropdown" role="menu">
+                  <button type="button" role="menuitem" onClick={openProfileModal}>
+                    <span>Profile</span>
+                    {!profileComplete ? <span className="attention-dot" aria-label="Incomplete profile" /> : null}
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => setIsProfileMenuOpen(false)}>
+                    Settings
+                  </button>
+                  <button type="button" role="menuitem" onClick={logout}>
+                    Logout
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         </nav>
+
+        {showWelcomeBanner && !profileComplete ? (
+          <div className="onboarding-banner" role="status">
+            <span>🌿</span>
+            <p>Welcome to Doki! Please complete your profile to book your first session.</p>
+            <button type="button" onClick={openProfileModal}>
+              Complete profile
+            </button>
+          </div>
+        ) : null}
 
         <div className="hero-grid" id="top">
           <div className="hero-copy">
@@ -777,6 +936,140 @@ export default function Home() {
           )}
         </div>
       </section>
+
+      {isProfileModalOpen ? (
+        <div className="modal-backdrop" role="presentation" onMouseDown={() => setIsProfileModalOpen(false)}>
+          <section
+            className="profile-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-modal-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <span className="login-kicker">Patient onboarding</span>
+                <h2 id="profile-modal-title">Complete Your Information</h2>
+              </div>
+              <button className="icon-button" type="button" onClick={() => setIsProfileModalOpen(false)} aria-label="Close">
+                x
+              </button>
+            </div>
+
+            <div className="modal-tabs" role="tablist" aria-label="Profile sections">
+              <button className="active" type="button" role="tab" aria-selected="true">
+                Complete Your Information
+              </button>
+            </div>
+
+            <form
+              className="profile-form"
+              onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                event.preventDefault();
+                savePatientProfile(event.currentTarget);
+              }}
+            >
+              <label>
+                <span className="field-label">Full Name</span>
+                <input
+                  name="fullName"
+                  value={patientProfile.fullName}
+                  onChange={(event) => setPatientProfile({ ...patientProfile, fullName: event.target.value })}
+                  placeholder="Yanni Cella"
+                />
+              </label>
+
+              <label>
+                <span className="field-label">Birthday</span>
+                <input
+                  name="birthday"
+                  type="date"
+                  value={patientProfile.birthday}
+                  onChange={(event) => setPatientProfile({ ...patientProfile, birthday: event.target.value })}
+                />
+              </label>
+
+              <div className="form-pair">
+                <label>
+                  <span className="field-label">Weight</span>
+                  <input
+                    name="weight"
+                    inputMode="decimal"
+                    value={patientProfile.weight}
+                    onChange={(event) => setPatientProfile({ ...patientProfile, weight: event.target.value })}
+                    placeholder="kg"
+                  />
+                </label>
+                <label>
+                  <span className="field-label">Height</span>
+                  <input
+                    name="height"
+                    inputMode="decimal"
+                    value={patientProfile.height}
+                    onChange={(event) => setPatientProfile({ ...patientProfile, height: event.target.value })}
+                    placeholder="cm"
+                  />
+                </label>
+              </div>
+
+              <label>
+                <span className="field-label">Profile Picture</span>
+                <span className="upload-row">
+                  <span>{patientProfile.profilePhotoUrl ? 'Photo ready' : 'Upload photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) {
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () =>
+                        setPatientProfile({
+                          ...patientProfile,
+                          profilePhotoUrl: typeof reader.result === 'string' ? reader.result : ''
+                        });
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </span>
+              </label>
+
+              <label>
+                <span className="field-label">Contact Details</span>
+                <input
+                  name="phone"
+                  type="tel"
+                  value={patientProfile.phone}
+                  onChange={(event) => setPatientProfile({ ...patientProfile, phone: event.target.value })}
+                  placeholder="+63 900 000 0000"
+                />
+              </label>
+
+              <label className="profile-form-wide">
+                <span className="field-label">Basic Medical History</span>
+                <textarea
+                  name="medicalHistory"
+                  value={patientProfile.medicalHistory}
+                  onChange={(event) => setPatientProfile({ ...patientProfile, medicalHistory: event.target.value })}
+                  rows={5}
+                  placeholder="Allergies, medications, prior diagnoses, or notes your doctor should know."
+                />
+              </label>
+
+              <div className="modal-actions">
+                <button className="secondary-action" type="button" onClick={() => setIsProfileModalOpen(false)}>
+                  Later
+                </button>
+                <button className="booking-button" type="submit">
+                  Save profile
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

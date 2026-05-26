@@ -36,8 +36,45 @@ declare global {
 
 const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '';
 
+const emptyPatientProfile = {
+  fullName: '',
+  birthday: '',
+  weight: '',
+  height: '',
+  profilePhotoUrl: '',
+  phone: '',
+  medicalHistory: ''
+};
+
+type DemoCredential = {
+  emails: string[];
+  password: string;
+  role: 'patient' | 'doctor';
+  displayEmail: string;
+  displayName: string | null;
+};
+
+const demoCredentials: DemoCredential[] = [
+  {
+    emails: ['yanniella552@gmail.', 'yanniella552@gmail.com'],
+    password: 'pass',
+    role: 'patient',
+    displayEmail: 'yanniella552@gmail.',
+    displayName: null
+  },
+  {
+    emails: ['ycella@up.edu.ph'],
+    password: 'pass',
+    role: 'doctor',
+    displayEmail: 'ycella@up.edu.ph',
+    displayName: 'Dr. Y Cella'
+  }
+];
+
 export default function LoginPage() {
   const router = useRouter();
+  const [email, setEmail] = useState('yanniella552@gmail.');
+  const [password, setPassword] = useState('');
   const [status, setStatus] = useState(
     googleClientId
       ? 'Sign in with your assigned Google account.'
@@ -70,6 +107,62 @@ export default function LoginPage() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  function startDemoSession(isRegistering: boolean) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !password) {
+      setStatus('Enter your email and password to continue.');
+      return;
+    }
+
+    const credential = demoCredentials.find((account) => account.emails.includes(normalizedEmail));
+    const isKnownLogin = credential && credential.password === password;
+
+    if (!isRegistering && !isKnownLogin) {
+      setStatus('Use yanniella552@gmail. / pass for Patient or ycella@up.edu.ph / pass for Doctor.');
+      return;
+    }
+
+    if (isRegistering && credential?.role === 'doctor') {
+      setStatus('Doctors are pre-registered by admins. Please use Login for the doctor account.');
+      return;
+    }
+
+    if (isRegistering && password !== 'pass') {
+      setStatus('Use password "pass" for this demo patient registration.');
+      return;
+    }
+
+    const role = isRegistering ? 'patient' : credential!.role;
+    const userEmail = isRegistering ? normalizedEmail : credential!.displayEmail;
+    const demoUser = {
+      id: `local-${role}-${userEmail}`,
+      email: userEmail,
+      role,
+      status: 'active',
+      profile_id: role === 'doctor' ? 'local-doctor-profile' : null,
+      display_name: isRegistering ? null : credential!.displayName,
+      profile_photo_url: null,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+    };
+
+    window.localStorage.setItem('doki_access_token', `doki_demo_${role}_${Date.now()}`);
+    window.localStorage.setItem('doki_refresh_token', `doki_demo_refresh_${role}_${Date.now()}`);
+    window.localStorage.setItem('doki_user_role', role);
+    window.localStorage.setItem('doki_demo_user', JSON.stringify(demoUser));
+
+    if (role === 'patient') {
+      window.localStorage.setItem('doki_show_profile_prompt', 'true');
+      if (isRegistering) {
+        window.localStorage.setItem('doki_patient_profile', JSON.stringify(emptyPatientProfile));
+      }
+    } else {
+      window.localStorage.removeItem('doki_show_profile_prompt');
+    }
+
+    setStatus(isRegistering ? 'Patient account created. Opening Doki...' : `Signed in as ${role}. Opening Doki...`);
+    router.replace('/');
   }
 
   function renderGoogleButton() {
@@ -107,25 +200,54 @@ export default function LoginPage() {
 
         <div className="login-grid">
           <div className="login-copy">
-            <span className="login-kicker">Google role-based access</span>
-            <h1>Welcome back to Doki.</h1>
+            <span className="login-kicker">Patient-first telehealth</span>
+            <h1>Welcome to Doki.</h1>
             <p>
-              Sign in with Google and Doki will open the right workspace for your assigned account.
+              A gentle place to book care, finish your profile, and keep your first session easy to start.
             </p>
             <div className="assigned-accounts" aria-label="Assigned demo accounts">
               <article>
-                <span>Doctor</span>
-                <strong>ycella@up.edu.ph</strong>
+                <span>Patient</span>
+                <strong>yanniella552@gmail. / pass</strong>
               </article>
               <article>
-                <span>Patient</span>
-                <strong>yanniella552@gmail.com</strong>
+                <span>Doctor</span>
+                <strong>ycella@up.edu.ph / pass</strong>
               </article>
             </div>
           </div>
 
           <div className="login-card">
             <img src="/images/doki-mascot.png" alt="Doki, a friendly baby chevrotain mascot" />
+            <div className="auth-form" aria-label="Patient authentication">
+              <label>
+                <span className="field-label">Email</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="you@email.com"
+                  autoComplete="email"
+                />
+              </label>
+              <label>
+                <span className="field-label">Password</span>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="********"
+                  autoComplete="current-password"
+                />
+              </label>
+              <button className="booking-button" type="button" onClick={() => startDemoSession(false)}>
+                Login
+              </button>
+              <button className="register-patient-button" type="button" onClick={() => startDemoSession(true)}>
+                Register as Patient
+              </button>
+            </div>
+            <div className="divider-line"><span>or doctor/admin</span></div>
             <div id="google-button" className="google-button" aria-live="polite" />
             <p>{isLoading ? 'Please keep this tab open.' : status}</p>
             <small>Backend: {apiBaseUrl}</small>
