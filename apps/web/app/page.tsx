@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   type Appointment,
@@ -116,6 +116,60 @@ type PatientProfile = {
   medicalHistory: string;
 };
 
+type MatchResult = {
+  doctor: Doctor;
+  reason: string;
+  confidence: number;
+};
+
+type ChatMessage =
+  | {
+      id: string;
+      sender: 'assistant' | 'user';
+      type: 'text';
+      text: string;
+    }
+  | {
+      id: string;
+      sender: 'assistant';
+      type: 'doctor-cards';
+      matches: MatchResult[];
+    };
+
+type ToastMessage = {
+  id: string;
+  tone: 'success' | 'info' | 'warning';
+  title: string;
+  message: string;
+};
+
+type WaitingRoomAppointment = {
+  id: string;
+  status: 'confirmed' | 'updated' | 'cancelled';
+  doctorName: string;
+  specialty: string;
+  startsAt: string;
+  endsAt: string;
+  joinUrl: string;
+};
+
+type MedicalDocument = {
+  id: string;
+  title: string;
+  kind: 'Clinical Note' | 'Prescription' | 'Lab Request';
+  issuedAt: string;
+  content: string;
+};
+
+type PastSession = {
+  id: string;
+  doctorName: string;
+  specialty: string;
+  date: string;
+  summary: string;
+  documents: MedicalDocument[];
+};
+
 const emptyPatientProfile: PatientProfile = {
   fullName: '',
   birthday: '',
@@ -129,6 +183,71 @@ const emptyPatientProfile: PatientProfile = {
 const defaultRules = [
   { weekday: 2, startsAt: '09:00', endsAt: '12:00', slotMinutes: 30, timezone: 'Asia/Manila', isActive: true },
   { weekday: 4, startsAt: '14:00', endsAt: '17:00', slotMinutes: 30, timezone: 'Asia/Manila', isActive: true }
+];
+
+const demoPastSessions: PastSession[] = [
+  {
+    id: 'session-001',
+    doctorName: 'Dr. Elena Santos',
+    specialty: 'General Medicine',
+    date: '2026-05-12T02:00:00.000Z',
+    summary: 'Follow-up for cough and mild fever. Hydration, rest, and symptom monitoring advised.',
+    documents: [
+      {
+        id: 'doc-001',
+        title: 'Visit Summary',
+        kind: 'Clinical Note',
+        issuedAt: '2026-05-12T02:30:00.000Z',
+        content: 'Doki visit summary: mild upper respiratory symptoms. Continue fluids and monitor temperature.'
+      },
+      {
+        id: 'doc-002',
+        title: 'Digital Prescription',
+        kind: 'Prescription',
+        issuedAt: '2026-05-12T02:35:00.000Z',
+        content: 'Paracetamol 500mg as needed for fever. Follow label dosing and consult if symptoms worsen.'
+      }
+    ]
+  },
+  {
+    id: 'session-002',
+    doctorName: 'Dr. Liza Cruz',
+    specialty: 'Dermatology',
+    date: '2026-04-28T06:30:00.000Z',
+    summary: 'Reviewed recurring rash and skin sensitivity. Gentle cleanser and topical care recommended.',
+    documents: [
+      {
+        id: 'doc-003',
+        title: 'Skin Care Plan',
+        kind: 'Clinical Note',
+        issuedAt: '2026-04-28T07:00:00.000Z',
+        content: 'Avoid harsh products. Apply prescribed topical cream thinly once daily for seven days.'
+      }
+    ]
+  }
+];
+
+const symptomSignals = [
+  {
+    specialization: 'Psychiatry',
+    keywords: ['anxious', 'anxiety', 'panic', 'sleep', 'sleeping', 'insomnia', 'stress', 'depressed', 'mental'],
+    reason: 'Your symptoms may benefit from mental wellness support.'
+  },
+  {
+    specialization: 'Cardiology',
+    keywords: ['chest', 'heart', 'palpitation', 'palpitations', 'blood pressure', 'hypertension', 'dizzy', 'shortness'],
+    reason: 'Your symptoms may need heart and blood-pressure focused care.'
+  },
+  {
+    specialization: 'Dermatology',
+    keywords: ['rash', 'skin', 'itch', 'itchy', 'acne', 'hives', 'allergy', 'eczema', 'redness'],
+    reason: 'Your concern sounds skin-related, so a dermatologist is a strong fit.'
+  },
+  {
+    specialization: 'General Medicine',
+    keywords: ['fever', 'cough', 'cold', 'sore throat', 'headache', 'fatigue', 'body pain', 'nausea', 'stomach'],
+    reason: 'A general medicine doctor can triage common symptoms and guide next steps.'
+  }
 ];
 
 function currency(cents: number | null) {
@@ -199,8 +318,106 @@ function buildDemoSlots() {
   });
 }
 
+function buildWaitingRoomAppointments(): WaitingRoomAppointment[] {
+  const nearStart = new Date(Date.now() + 12 * 60_000);
+  const nearEnd = new Date(nearStart.getTime() + 30 * 60_000);
+  const laterStart = new Date();
+  laterStart.setHours(16, 30, 0, 0);
+  const laterEnd = new Date(laterStart.getTime() + 30 * 60_000);
+
+  return [
+    {
+      id: 'today-session-001',
+      status: 'confirmed',
+      doctorName: 'Dr. Elena Santos',
+      specialty: 'General Medicine',
+      startsAt: nearStart.toISOString(),
+      endsAt: nearEnd.toISOString(),
+      joinUrl: 'https://meet.jit.si/doki-demo-consultation'
+    },
+    {
+      id: 'today-session-002',
+      status: 'confirmed',
+      doctorName: 'Dr. Marco Reyes',
+      specialty: 'Cardiology',
+      startsAt: laterStart.toISOString(),
+      endsAt: laterEnd.toISOString(),
+      joinUrl: 'https://meet.jit.si/doki-demo-follow-up'
+    }
+  ];
+}
+
+function getDoctorPrimarySpecialization(doctor: Doctor) {
+  return doctor.specializations[0]?.name ?? 'General Medicine';
+}
+
+function getDoctorSpecializationLabel(doctor: Doctor) {
+  return doctor.specializations.map((specialization) => specialization.name).join(', ') || 'General Medicine';
+}
+
+function getNextAvailableLabel(doctor: Doctor) {
+  const offset = doctor.id.charCodeAt(doctor.id.length - 1) % 6;
+  const nextSlot = buildDemoSlots()[offset] ?? buildDemoSlots()[0];
+  return formatDateTime(nextSlot.startsAt);
+}
+
+function isToday(value: string) {
+  const date = new Date(value);
+  const today = new Date();
+  return date.toDateString() === today.toDateString();
+}
+
+function isJoinWindow(appointment: WaitingRoomAppointment) {
+  const now = Date.now();
+  const startsAt = new Date(appointment.startsAt).getTime();
+  const endsAt = new Date(appointment.endsAt).getTime();
+  return appointment.status !== 'cancelled' && now >= startsAt - 15 * 60_000 && now <= endsAt;
+}
+
+function minutesUntil(value: string) {
+  return Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 60_000));
+}
+
+function buildDownloadHref(document: MedicalDocument) {
+  return `data:text/plain;charset=utf-8,${encodeURIComponent(`${document.title}\n${document.kind}\nIssued ${formatDateTime(document.issuedAt)}\n\n${document.content}`)}`;
+}
+
+function matchDoctorsToConcern(doctorPool: Doctor[], input: string): MatchResult[] {
+  const loweredInput = input.toLowerCase();
+  const hasInput = loweredInput.trim().length > 0;
+
+  return doctorPool
+    .map((doctor) => {
+      const specializationNames = doctor.specializations.map((specialization) => specialization.name);
+      const signal = symptomSignals.find((item) => specializationNames.includes(item.specialization));
+      const primarySpecialization = signal?.specialization ?? getDoctorPrimarySpecialization(doctor);
+      const keywordHits = signal?.keywords.filter((keyword) => loweredInput.includes(keyword)).length ?? 0;
+      const bioHits = hasInput
+        ? loweredInput
+            .split(/\s+/)
+            .filter((term) => term.length > 3 && (doctor.bio ?? '').toLowerCase().includes(term)).length
+        : 0;
+      const generalCareBoost = specializationNames.includes('General Medicine') ? 1 : 0;
+      const score = keywordHits * 3 + bioHits + generalCareBoost;
+
+      return {
+        doctor,
+        reason:
+          signal && keywordHits > 0
+            ? signal.reason
+            : `${primarySpecialization} is a useful starting point for this concern.`,
+        confidence: Math.min(98, 68 + score * 7),
+        score
+      };
+    })
+    .sort((a, b) => b.score - a.score || (b.doctor.years_experience ?? 0) - (a.doctor.years_experience ?? 0))
+    .slice(0, 3)
+    .map(({ score: _score, ...result }) => result);
+}
+
 export default function Home() {
   const router = useRouter();
+  const chatMessagesRef = useRef<HTMLDivElement | null>(null);
   const [specializations, setSpecializations] = useState<Specialization[]>(demoSpecializations);
   const [doctors, setDoctors] = useState<Doctor[]>(demoDoctors);
   const [appointments, setAppointments] = useState<Appointment[]>(demoAppointments);
@@ -210,6 +427,21 @@ export default function Home() {
   const [selectedDoctorId, setSelectedDoctorId] = useState(demoDoctors[0].id);
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(null);
   const [concern, setConcern] = useState('Light fever and sore throat since yesterday.');
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [isAssistantThinking, setIsAssistantThinking] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [waitingAppointments, setWaitingAppointments] = useState<WaitingRoomAppointment[]>(buildWaitingRoomAppointments);
+  const [activeConsultation, setActiveConsultation] = useState<WaitingRoomAppointment | null>(null);
+  const [activeDocument, setActiveDocument] = useState<MedicalDocument | null>(demoPastSessions[0].documents[0]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
+    {
+      id: 'doki-greeting',
+      sender: 'assistant',
+      type: 'text',
+      text: "Hi! I'm Doki. How are you feeling today? Describe your symptoms or needs, and I'll find the right care for you."
+    }
+  ]);
   const [accessToken, setAccessToken] = useState('');
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [apiState, setApiState] = useState<'connecting' | 'live' | 'demo'>('connecting');
@@ -453,6 +685,17 @@ export default function Home() {
     };
   }, [accessToken, apiState]);
 
+  useEffect(() => {
+    if (!isAssistantOpen) {
+      return;
+    }
+
+    chatMessagesRef.current?.scrollTo({
+      top: chatMessagesRef.current.scrollHeight,
+      behavior: 'smooth'
+    });
+  }, [chatMessages, isAssistantOpen, isAssistantThinking]);
+
   const selectedDoctor = useMemo(
     () => doctors.find((doctor) => doctor.id === selectedDoctorId) ?? doctors[0],
     [doctors, selectedDoctorId]
@@ -463,6 +706,33 @@ export default function Home() {
   const isPatient = currentUser?.role === 'patient';
   const isDoctor = currentUser?.role === 'doctor';
   const profileComplete = isPatient ? isPatientProfileComplete(patientProfile) : true;
+  const todaysAppointments = waitingAppointments.filter((appointment) => isToday(appointment.startsAt));
+
+  function addToast(input: Omit<ToastMessage, 'id'>) {
+    const id = `toast-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    setToasts((messages) => [...messages, { id, ...input }]);
+    window.setTimeout(() => {
+      setToasts((messages) => messages.filter((message) => message.id !== id));
+    }, 5200);
+  }
+
+  useEffect(() => {
+    if (!isPatient) {
+      return;
+    }
+
+    const reminderAppointment = waitingAppointments.find(
+      (appointment) => appointment.status !== 'cancelled' && minutesUntil(appointment.startsAt) <= 15
+    );
+
+    if (reminderAppointment) {
+      addToast({
+        tone: 'info',
+        title: 'Upcoming appointment',
+        message: `Your session with ${reminderAppointment.doctorName} starts in ${minutesUntil(reminderAppointment.startsAt)} mins.`
+      });
+    }
+  }, [isPatient]);
 
   function logout() {
     window.localStorage.removeItem('doki_access_token');
@@ -514,6 +784,126 @@ export default function Home() {
     }
   }
 
+  function buildAssistantReply(input: string, matches: MatchResult[]) {
+    const loweredInput = input.toLowerCase();
+    if (['anxious', 'anxiety', 'panic', 'sleep', 'sleeping', 'insomnia', 'stress'].some((term) => loweredInput.includes(term))) {
+      return "I'm sorry to hear that. I recommend speaking with one of our mental wellness or primary care specialists. Here are some who are available soon:";
+    }
+
+    if (matches[0]) {
+      return `I'm sorry you're dealing with that. Based on what you shared, ${getDoctorSpecializationLabel(matches[0].doctor)} looks like a good place to start. Here are doctors available soon:`;
+    }
+
+    return "Thanks for sharing that. I recommend starting with a general medicine doctor who can triage your symptoms and guide next steps.";
+  }
+
+  function sendAssistantMessage(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const trimmedInput = chatInput.trim();
+
+    if (!trimmedInput || isAssistantThinking) {
+      return;
+    }
+
+    const userMessage: ChatMessage = {
+      id: `user-${Date.now()}`,
+      sender: 'user',
+      type: 'text',
+      text: trimmedInput
+    };
+
+    setChatMessages((messages) => [...messages, userMessage]);
+    setChatInput('');
+    setIsAssistantThinking(true);
+
+    window.setTimeout(() => {
+      const matchedDoctors = matchDoctorsToConcern(doctors.length ? doctors : demoDoctors, trimmedInput);
+      setChatMessages((messages) => [
+        ...messages,
+        {
+          id: `assistant-${Date.now()}`,
+          sender: 'assistant',
+          type: 'text',
+          text: buildAssistantReply(trimmedInput, matchedDoctors)
+        },
+        {
+          id: `assistant-cards-${Date.now()}`,
+          sender: 'assistant',
+          type: 'doctor-cards',
+          matches: matchedDoctors
+        }
+      ]);
+      setConcern(trimmedInput);
+      setNotice(`Doki Assistant found ${matchedDoctors.length} care ${matchedDoctors.length === 1 ? 'option' : 'options'}.`);
+      setIsAssistantThinking(false);
+    }, 900);
+  }
+
+  function chooseAssistantDoctor(doctor: Doctor) {
+    setSelectedDoctorId(doctor.id);
+    setSelectedSlot(null);
+    setIsAssistantOpen(false);
+    setNotice(`${doctor.display_name} is selected. Choose an available time to book.`);
+    window.setTimeout(() => {
+      document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
+  }
+
+  function simulateScheduleUpdate(appointmentId: string) {
+    setWaitingAppointments((appointmentsToUpdate) =>
+      appointmentsToUpdate.map((appointment) => {
+        if (appointment.id !== appointmentId) {
+          return appointment;
+        }
+
+        const nextStart = new Date(new Date(appointment.startsAt).getTime() + 20 * 60_000);
+        const nextEnd = new Date(nextStart.getTime() + 30 * 60_000);
+        return {
+          ...appointment,
+          status: 'updated',
+          startsAt: nextStart.toISOString(),
+          endsAt: nextEnd.toISOString()
+        };
+      })
+    );
+    addToast({
+      tone: 'warning',
+      title: 'Schedule updated',
+      message: 'Your appointment time moved by 20 minutes. The waiting room has been refreshed.'
+    });
+  }
+
+  function simulateCancellation(appointmentId: string) {
+    setWaitingAppointments((appointmentsToUpdate) =>
+      appointmentsToUpdate.map((appointment) =>
+        appointment.id === appointmentId ? { ...appointment, status: 'cancelled' } : appointment
+      )
+    );
+    addToast({
+      tone: 'warning',
+      title: 'Appointment cancelled',
+      message: 'This consultation was cancelled. You can book another doctor from the care directory.'
+    });
+  }
+
+  function joinConsultation(appointment: WaitingRoomAppointment) {
+    if (!isJoinWindow(appointment)) {
+      addToast({
+        tone: 'info',
+        title: 'Waiting room locked',
+        message: `Join opens 15 minutes before your ${formatDateTime(appointment.startsAt)} appointment.`
+      });
+      return;
+    }
+
+    setActiveConsultation(appointment);
+    addToast({
+      tone: 'success',
+      title: 'Consultation room opened',
+      message: `You are joining ${appointment.doctorName}.`
+    });
+  }
+
   async function submitBooking() {
     if (!selectedDoctor || !selectedSlot) {
       setNotice('Choose a doctor and time before booking.');
@@ -534,6 +924,27 @@ export default function Home() {
 
     setIsBooking(true);
     try {
+      if (apiState !== 'live') {
+        const localAppointment: Appointment = {
+          id: `local-appointment-${Date.now()}`,
+          status: 'confirmed',
+          starts_at: selectedSlot.startsAt,
+          ends_at: selectedSlot.endsAt,
+          patient_name: patientProfile.fullName || currentUser.email,
+          doctor_name: selectedDoctor.display_name,
+          doctor_id: selectedDoctor.id,
+          patient_id: currentUser.id
+        };
+        setAppointments((currentAppointments) => [localAppointment, ...currentAppointments]);
+        setNotice('Appointment confirmed and added to your upcoming visits.');
+        addToast({
+          tone: 'success',
+          title: 'Booking confirmed',
+          message: `${selectedDoctor.display_name} is booked for ${formatDateTime(selectedSlot.startsAt)}.`
+        });
+        return;
+      }
+
       await bookAppointment(accessToken, {
         doctorId: selectedDoctor.id,
         startsAt: selectedSlot.startsAt,
@@ -543,6 +954,11 @@ export default function Home() {
       const freshAppointments = await listAppointments(accessToken);
       setAppointments(freshAppointments);
       setNotice('Appointment confirmed and saved to the backend.');
+      addToast({
+        tone: 'success',
+        title: 'Booking confirmed',
+        message: `${selectedDoctor.display_name} is booked for ${formatDateTime(selectedSlot.startsAt)}.`
+      });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to book this appointment.');
     } finally {
@@ -611,6 +1027,8 @@ export default function Home() {
             <div className="nav-actions">
               <a href="#doctors">Doctors</a>
               <a href="#schedule">Schedule</a>
+              {isPatient ? <a href="#waiting-room">Waiting room</a> : null}
+              {isPatient ? <a href="#records">Records</a> : null}
               <a href="#workspace">{isDoctor ? 'Doctor tools' : 'Book'}</a>
             </div>
             <div className="profile-menu-wrap">
@@ -775,6 +1193,7 @@ export default function Home() {
                   <span className="doctor-meta">
                     <span>{doctor.years_experience ?? 0}+ years</span>
                     <span>{doctor.timezone ?? 'Local time'}</span>
+                    <span>Next: {getNextAvailableLabel(doctor)}</span>
                   </span>
                   <span className="tag-row">
                     {doctor.specializations.map((specialization) => (
@@ -936,6 +1355,260 @@ export default function Home() {
           )}
         </div>
       </section>
+
+      {isPatient ? (
+        <>
+          <section className="waiting-room-band" id="waiting-room">
+            <div className="section-heading">
+              <span>Waiting room</span>
+              <h2>Today's Appointments</h2>
+            </div>
+
+            <div className="waiting-room-grid">
+              <div className="today-appointments">
+                {todaysAppointments.length === 0 ? (
+                  <article className="waiting-card">
+                    <div>
+                      <span className="status-pill">empty</span>
+                      <h3>No sessions today</h3>
+                      <p>Your waiting room will activate when a booked session is close.</p>
+                    </div>
+                  </article>
+                ) : (
+                  todaysAppointments.map((appointment) => {
+                    const joinReady = isJoinWindow(appointment);
+                    const isCancelled = appointment.status === 'cancelled';
+                    return (
+                      <article className={`waiting-card ${joinReady ? 'ready' : ''}`} key={appointment.id}>
+                        <div>
+                          <span className={`status-pill ${appointment.status}`}>{appointment.status}</span>
+                          <h3>{appointment.doctorName}</h3>
+                          <p>{appointment.specialty}</p>
+                          <time dateTime={appointment.startsAt}>{formatDateTime(appointment.startsAt)}</time>
+                        </div>
+                        <div className="waiting-card-actions">
+                          <button
+                            className="join-button"
+                            type="button"
+                            disabled={!joinReady || isCancelled}
+                            onClick={() => joinConsultation(appointment)}
+                          >
+                            {joinReady ? 'Join Consultation' : `Opens in ${minutesUntil(appointment.startsAt)} mins`}
+                          </button>
+                          <button type="button" onClick={() => simulateScheduleUpdate(appointment.id)} disabled={isCancelled}>
+                            Simulate update
+                          </button>
+                          <button type="button" onClick={() => simulateCancellation(appointment.id)} disabled={isCancelled}>
+                            Cancel
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+
+              <aside className="notification-panel">
+                <div className="section-heading">
+                  <span>Alerts</span>
+                  <h2>Live notifications</h2>
+                </div>
+                <div className="notification-list">
+                  <article>
+                    <strong>Booking confirmations</strong>
+                    <p>Appear after a patient books a doctor.</p>
+                  </article>
+                  <article>
+                    <strong>15-minute reminders</strong>
+                    <p>The waiting room reminds patients when a session is close.</p>
+                  </article>
+                  <article>
+                    <strong>Schedule changes</strong>
+                    <p>Updates and cancellations surface as global toasts.</p>
+                  </article>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <section className="records-band" id="records">
+            <div className="section-heading">
+              <span>Medical records</span>
+              <h2>History and Documents</h2>
+            </div>
+
+            <div className="records-grid">
+              <div className="past-session-list" aria-label="Past sessions">
+                {demoPastSessions.map((session) => (
+                  <article key={session.id}>
+                    <div>
+                      <span className="status-pill confirmed">completed</span>
+                      <h3>{session.doctorName}</h3>
+                      <p>{session.specialty}</p>
+                      <time dateTime={session.date}>{formatDateTime(session.date)}</time>
+                    </div>
+                    <p>{session.summary}</p>
+                    <div className="document-chip-row">
+                      {session.documents.map((document) => (
+                        <button key={document.id} type="button" onClick={() => setActiveDocument(document)}>
+                          {document.kind}
+                        </button>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <aside className="document-viewer" aria-label="Medical document viewer">
+                {activeDocument ? (
+                  <>
+                    <span className="status-pill">{activeDocument.kind}</span>
+                    <h3>{activeDocument.title}</h3>
+                    <time dateTime={activeDocument.issuedAt}>Issued {formatDateTime(activeDocument.issuedAt)}</time>
+                    <p>{activeDocument.content}</p>
+                    <a
+                      className="download-button"
+                      href={buildDownloadHref(activeDocument)}
+                      download={`${activeDocument.title.toLowerCase().replace(/\s+/g, '-')}.txt`}
+                    >
+                      Download Document
+                    </a>
+                  </>
+                ) : (
+                  <p>Select a document from a past session to preview it.</p>
+                )}
+              </aside>
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      {activeConsultation ? (
+        <div className="modal-backdrop" role="presentation" onMouseDown={() => setActiveConsultation(null)}>
+          <section
+            className="consultation-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="consultation-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <span className="login-kicker">Consultation room</span>
+                <h2 id="consultation-title">{activeConsultation.doctorName}</h2>
+              </div>
+              <button className="icon-button" type="button" onClick={() => setActiveConsultation(null)} aria-label="Close">
+                x
+              </button>
+            </div>
+            <div className="consultation-frame">
+              <iframe title="Doki consultation room" src={activeConsultation.joinUrl} />
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      <div className="toast-stack" aria-live="polite" aria-label="Doki notifications">
+        {toasts.map((toast) => (
+          <article className={`toast-card ${toast.tone}`} key={toast.id}>
+            <strong>{toast.title}</strong>
+            <p>{toast.message}</p>
+            <button
+              type="button"
+              onClick={() => setToasts((messages) => messages.filter((message) => message.id !== toast.id))}
+              aria-label={`Dismiss ${toast.title}`}
+            >
+              x
+            </button>
+          </article>
+        ))}
+      </div>
+
+      {isPatient ? (
+        <section className={`doki-assistant ${isAssistantOpen ? 'open' : ''}`} aria-label="Doki AI Assistant">
+          {isAssistantOpen ? (
+            <div className="assistant-window" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
+              <header className="assistant-header">
+                <span className="assistant-avatar">
+                  <img src="/images/doki-mascot.png" alt="" />
+                </span>
+                <div>
+                  <span>Doki AI</span>
+                  <h2 id="assistant-title">Doki Assistant</h2>
+                </div>
+                <button
+                  className="icon-button"
+                  type="button"
+                  onClick={() => setIsAssistantOpen(false)}
+                  aria-label="Close Doki Assistant"
+                >
+                  x
+                </button>
+              </header>
+
+              <div className="assistant-messages" ref={chatMessagesRef}>
+                {chatMessages.map((message) => (
+                  <article className={`chat-message ${message.sender}`} key={message.id}>
+                    {message.type === 'text' ? (
+                      <p>{message.text}</p>
+                    ) : (
+                      <div className="chat-doctor-list">
+                        {message.matches.map((match) => (
+                          <div className="chat-doctor-card" key={match.doctor.id}>
+                            <div>
+                              <strong>{match.doctor.display_name}</strong>
+                              <span>{getDoctorSpecializationLabel(match.doctor)}</span>
+                              <small>Next available: {getNextAvailableLabel(match.doctor)}</small>
+                            </div>
+                            <button type="button" onClick={() => chooseAssistantDoctor(match.doctor)}>
+                              Book Appointment
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                ))}
+
+                {isAssistantThinking ? (
+                  <article className="chat-message assistant">
+                    <div className="assistant-typing" aria-label="Doki is thinking">
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                  </article>
+                ) : null}
+              </div>
+
+              <form className="assistant-input-row" onSubmit={sendAssistantMessage}>
+                <label className="sr-only" htmlFor="assistant-input">
+                  Message Doki Assistant
+                </label>
+                <input
+                  id="assistant-input"
+                  value={chatInput}
+                  onChange={(event) => setChatInput(event.target.value)}
+                  placeholder="Tell Doki how you feel..."
+                />
+                <button type="submit" disabled={!chatInput.trim() || isAssistantThinking}>
+                  Send
+                </button>
+              </form>
+            </div>
+          ) : null}
+
+          <button
+            className="assistant-trigger"
+            type="button"
+            onClick={() => setIsAssistantOpen(true)}
+            aria-label="Open Doki Assistant"
+          >
+            <span className="assistant-tooltip">Need help finding a doctor?</span>
+            <img src="/images/doki-mascot.png" alt="" />
+          </button>
+        </section>
+      ) : null}
 
       {isProfileModalOpen ? (
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setIsProfileModalOpen(false)}>

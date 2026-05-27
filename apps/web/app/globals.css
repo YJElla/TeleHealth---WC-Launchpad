@@ -736,6 +736,190 @@ a:focus-visible {
   padding: 24px;
 }
 
+.waiting-room-band,
+.records-band {
+  background: rgba(255, 253, 248, 0.78);
+  border: 1px solid rgba(49, 79, 56, 0.1);
+  border-radius: 24px;
+  box-shadow: var(--soft-shadow);
+  margin: 10px auto 52px;
+  max-width: 1200px;
+  padding: 24px;
+}
+
+.waiting-room-grid,
+.records-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+.today-appointments,
+.past-session-list,
+.notification-list {
+  display: grid;
+  gap: 12px;
+}
+
+.waiting-card,
+.past-session-list article,
+.notification-panel,
+.document-viewer {
+  background: rgba(238, 249, 242, 0.68);
+  border: 1px solid rgba(49, 79, 56, 0.08);
+  border-radius: 20px;
+  padding: 16px;
+}
+
+.waiting-card {
+  align-items: center;
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+}
+
+.waiting-card.ready {
+  border-color: rgba(92, 167, 120, 0.36);
+  box-shadow: 0 16px 38px rgba(92, 167, 120, 0.14);
+}
+
+.waiting-card h3,
+.past-session-list h3,
+.document-viewer h3,
+.notification-panel h2 {
+  color: var(--moss-800);
+  margin: 8px 0 4px;
+}
+
+.waiting-card p,
+.past-session-list p,
+.document-viewer p,
+.notification-list p {
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0;
+}
+
+.waiting-card time,
+.past-session-list time,
+.document-viewer time {
+  color: var(--moss-700);
+  display: block;
+  font-weight: 900;
+  margin-top: 10px;
+}
+
+.waiting-card-actions {
+  align-items: stretch;
+  display: grid;
+  gap: 8px;
+  min-width: 190px;
+}
+
+.waiting-card-actions button,
+.document-chip-row button,
+.download-button {
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 900;
+  min-height: 40px;
+  padding: 9px 13px;
+}
+
+.waiting-card-actions button {
+  background: var(--white);
+  border: 1px solid rgba(49, 79, 56, 0.12);
+  color: var(--moss-700);
+}
+
+.waiting-card-actions .join-button,
+.download-button {
+  align-items: center;
+  background: var(--terracotta);
+  border: 0;
+  color: var(--white);
+  display: inline-flex;
+  justify-content: center;
+}
+
+.waiting-card-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.notification-panel {
+  align-self: start;
+}
+
+.notification-panel .section-heading h2 {
+  font-size: 1.35rem;
+}
+
+.notification-list article {
+  background: var(--white);
+  border: 1px solid rgba(49, 79, 56, 0.08);
+  border-radius: 16px;
+  padding: 13px;
+}
+
+.notification-list strong {
+  color: var(--moss-800);
+}
+
+.past-session-list article {
+  display: grid;
+  gap: 12px;
+}
+
+.document-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.document-chip-row button {
+  background: var(--white);
+  border: 1px solid rgba(49, 79, 56, 0.12);
+  color: var(--moss-700);
+}
+
+.document-viewer {
+  align-self: start;
+  background: var(--white);
+  position: sticky;
+  top: 18px;
+}
+
+.download-button {
+  margin-top: 18px;
+  text-align: center;
+  width: 100%;
+}
+
+.consultation-modal {
+  animation: modalIn 220ms ease both;
+  background: var(--white);
+  border: 1px solid rgba(49, 79, 56, 0.12);
+  border-radius: 26px;
+  box-shadow: 0 28px 90px rgba(34, 57, 42, 0.24);
+  padding: clamp(18px, 3vw, 30px);
+  width: min(100%, 980px);
+}
+
+.consultation-frame {
+  background: var(--moss-800);
+  border-radius: 20px;
+  height: min(62vh, 620px);
+  margin-top: 20px;
+  overflow: hidden;
+}
+
+.consultation-frame iframe {
+  border: 0;
+  height: 100%;
+  width: 100%;
+}
+
 .appointment-list {
   display: grid;
   gap: 12px;
@@ -785,6 +969,16 @@ a:focus-visible {
 .status-pill.requested {
   background: rgba(200, 121, 94, 0.14);
   color: var(--terracotta-dark);
+}
+
+.status-pill.updated {
+  background: rgba(200, 121, 94, 0.14);
+  color: var(--terracotta-dark);
+}
+
+.status-pill.cancelled {
+  background: rgba(104, 116, 104, 0.14);
+  color: var(--muted);
 }
 
 .login-shell,
@@ -1076,6 +1270,344 @@ a:focus-visible {
   max-width: min(360px, 90vw);
 }
 
+.sr-only {
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.toast-stack {
+  display: grid;
+  gap: 10px;
+  position: fixed;
+  right: 22px;
+  top: 22px;
+  width: min(360px, calc(100vw - 28px));
+  z-index: 70;
+}
+
+.toast-card {
+  animation: toastIn 180ms ease both;
+  background: rgba(255, 253, 248, 0.96);
+  border: 1px solid rgba(49, 79, 56, 0.12);
+  border-left: 5px solid var(--moss-700);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 13px 12px 13px 14px;
+}
+
+.toast-card.success {
+  border-left-color: #5ca778;
+}
+
+.toast-card.warning {
+  border-left-color: var(--terracotta);
+}
+
+.toast-card strong {
+  color: var(--moss-800);
+}
+
+.toast-card p {
+  color: var(--muted);
+  grid-column: 1;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.toast-card button {
+  align-items: center;
+  background: var(--mint-50);
+  border: 1px solid rgba(49, 79, 56, 0.1);
+  border-radius: 999px;
+  color: var(--moss-700);
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 900;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
+}
+
+.doki-assistant {
+  bottom: 22px;
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+  position: fixed;
+  right: 22px;
+  z-index: 40;
+}
+
+.assistant-trigger {
+  align-items: center;
+  animation: assistantPulse 1.8s ease-in-out infinite;
+  background: var(--moss-700);
+  border: 3px solid rgba(255, 253, 248, 0.9);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  display: inline-flex;
+  height: 68px;
+  justify-content: center;
+  padding: 0;
+  position: relative;
+  width: 68px;
+}
+
+.assistant-trigger img {
+  border-radius: 999px;
+  height: 54px;
+  object-fit: cover;
+  width: 54px;
+}
+
+.assistant-trigger:hover {
+  animation-play-state: paused;
+  transform: translateY(-2px);
+}
+
+.assistant-tooltip {
+  background: var(--white);
+  border: 1px solid rgba(49, 79, 56, 0.12);
+  border-radius: 999px;
+  box-shadow: var(--soft-shadow);
+  color: var(--moss-700);
+  font-size: 0.84rem;
+  font-weight: 900;
+  opacity: 0;
+  padding: 10px 13px;
+  pointer-events: none;
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(8px);
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+  white-space: nowrap;
+}
+
+.assistant-trigger:hover .assistant-tooltip,
+.assistant-trigger:focus-visible .assistant-tooltip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+.assistant-window {
+  animation: modalIn 180ms ease both;
+  background: var(--white);
+  border: 1px solid rgba(49, 79, 56, 0.12);
+  border-radius: 26px;
+  box-shadow: 0 28px 90px rgba(34, 57, 42, 0.24);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: min(660px, calc(100vh - 116px));
+  overflow: hidden;
+  width: min(420px, calc(100vw - 28px));
+}
+
+.assistant-header {
+  align-items: center;
+  background: linear-gradient(135deg, rgba(238, 249, 242, 0.98), rgba(255, 250, 241, 0.98));
+  border-bottom: 1px solid rgba(49, 79, 56, 0.08);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  padding: 14px;
+}
+
+.assistant-header h2 {
+  color: var(--moss-800);
+  font-size: 1.08rem;
+  line-height: 1.1;
+  margin: 3px 0 0;
+}
+
+.assistant-header span:not(.assistant-avatar) {
+  color: var(--muted);
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.assistant-avatar {
+  background: var(--mint-100);
+  border-radius: 18px;
+  display: grid;
+  height: 52px;
+  overflow: hidden;
+  place-items: center;
+  width: 52px;
+}
+
+.assistant-avatar img {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.assistant-messages {
+  background: rgba(238, 249, 242, 0.38);
+  display: grid;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.chat-message {
+  display: grid;
+  max-width: 90%;
+}
+
+.chat-message.assistant {
+  justify-self: start;
+}
+
+.chat-message.user {
+  justify-self: end;
+}
+
+.chat-message p {
+  border-radius: 18px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.chat-message.assistant p {
+  background: var(--white);
+  border: 1px solid rgba(49, 79, 56, 0.1);
+  color: var(--ink);
+}
+
+.chat-message.user p {
+  background: var(--moss-700);
+  color: var(--beige-50);
+}
+
+.assistant-typing {
+  align-items: center;
+  background: var(--white);
+  border: 1px solid rgba(49, 79, 56, 0.1);
+  border-radius: 18px;
+  display: flex;
+  gap: 5px;
+  padding: 13px 14px;
+  width: fit-content;
+}
+
+.assistant-typing span {
+  animation: typingBounce 760ms ease-in-out infinite;
+  background: var(--terracotta);
+  border-radius: 999px;
+  height: 7px;
+  width: 7px;
+}
+
+.assistant-typing span:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.assistant-typing span:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+.chat-doctor-list {
+  display: grid;
+  gap: 10px;
+  width: min(340px, 100%);
+}
+
+.chat-doctor-card {
+  align-items: center;
+  background: var(--white);
+  border: 1px solid rgba(49, 79, 56, 0.1);
+  border-radius: 18px;
+  box-shadow: var(--soft-shadow);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 12px;
+}
+
+.chat-doctor-card strong,
+.chat-doctor-card span,
+.chat-doctor-card small {
+  display: block;
+}
+
+.chat-doctor-card strong {
+  color: var(--moss-800);
+  line-height: 1.2;
+}
+
+.chat-doctor-card span {
+  color: var(--terracotta-dark);
+  font-size: 0.82rem;
+  font-weight: 900;
+  margin-top: 4px;
+}
+
+.chat-doctor-card small {
+  color: var(--muted);
+  font-weight: 800;
+  line-height: 1.35;
+  margin-top: 7px;
+}
+
+.chat-doctor-card button,
+.assistant-input-row button {
+  background: var(--terracotta);
+  border: 0;
+  border-radius: 999px;
+  color: var(--white);
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.chat-doctor-card button {
+  font-size: 0.82rem;
+  min-height: 38px;
+  padding: 9px 12px;
+  white-space: nowrap;
+}
+
+.assistant-input-row {
+  align-items: center;
+  background: var(--white);
+  border-top: 1px solid rgba(49, 79, 56, 0.08);
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 12px;
+}
+
+.assistant-input-row input {
+  border-radius: 999px;
+  min-height: 46px;
+}
+
+.assistant-input-row button {
+  min-height: 46px;
+  padding: 0 18px;
+}
+
+.assistant-input-row button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
 @keyframes dropdownIn {
   from {
     opacity: 0;
@@ -1122,6 +1654,43 @@ a:focus-visible {
   }
 }
 
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes assistantPulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(200, 121, 94, 0.28), var(--shadow);
+    transform: translateY(0);
+  }
+
+  to {
+    box-shadow: 0 0 0 14px rgba(200, 121, 94, 0), var(--shadow);
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes typingBounce {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
 @media (max-width: 1060px) {
   .hero-grid,
   .workspace-grid,
@@ -1130,12 +1699,18 @@ a:focus-visible {
   }
 
   .filters-panel,
-  .booking-panel {
+  .booking-panel,
+  .document-viewer {
     position: static;
   }
 
   .workspace-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .waiting-room-grid,
+  .records-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1146,7 +1721,8 @@ a:focus-visible {
   }
 
   .topbar,
-  .appointment-list article {
+  .appointment-list article,
+  .waiting-card {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -1213,6 +1789,27 @@ a:focus-visible {
     grid-template-columns: 1fr;
   }
 
+  .doki-assistant {
+    bottom: 14px;
+    right: 14px;
+  }
+
+  .assistant-window {
+    height: min(620px, calc(100vh - 98px));
+  }
+
+  .assistant-tooltip {
+    display: none;
+  }
+
+  .chat-doctor-card {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-doctor-card button {
+    width: 100%;
+  }
+
   .form-pair,
   .assigned-accounts,
   .profile-form {
@@ -1231,6 +1828,21 @@ a:focus-visible {
 
   .appointment-list time {
     text-align: left;
+  }
+
+  .waiting-card-actions {
+    width: 100%;
+  }
+
+  .toast-stack {
+    left: 14px;
+    right: 14px;
+    top: 14px;
+    width: auto;
+  }
+
+  .consultation-frame {
+    height: min(56vh, 520px);
   }
 }
 
